@@ -62,6 +62,10 @@ main{max-width:1120px;margin:0 auto;padding:28px 28px 56px}
 .krogi span{display:block;min-width:58px;text-align:center;padding:9px 14px;border-radius:4px;background:var(--plosca);font-weight:650}
 .krogi input:checked+span{background:var(--crnilo);color:#fff}
 .krogi input:focus-visible+span{outline:3px solid var(--signal);outline-offset:3px}
+.stikalo{display:grid;grid-template-columns:24px 1fr;gap:2px 12px;cursor:pointer;margin-top:28px}
+.stikalo input{width:24px;height:24px;accent-color:var(--steklo);margin:1px 0 0}
+.stikalo b{font-weight:650}
+.stikalo span{grid-column:2;color:var(--crnilo-2);max-width:54ch}
 .skupina+.skupina{margin-top:34px}
 .pravila{color:var(--crnilo-2);max-width:62ch}
 .zacni{margin-top:40px;display:flex;flex-wrap:wrap;gap:16px 28px;align-items:center}
@@ -111,6 +115,11 @@ main{max-width:1120px;margin:0 auto;padding:28px 28px 56px}
 .razlika{top:50%;height:8px;margin-top:-4px;background:var(--barva);opacity:.6;z-index:1}
 .tocke{text-align:right;font-variant-numeric:tabular-nums;line-height:1.15}
 .tocke b{display:block;font-size:26px;color:var(--luc)}
+.dodatne{grid-column:2/4;display:flex;flex-wrap:wrap;gap:8px;padding:2px 0 14px}
+.dodatne button{min-height:44px;border:0;border-radius:4px;background:none;box-shadow:inset 0 0 0 2px var(--barva);color:#fff;font-size:16px;font-weight:600;padding:0 14px}
+.dodatne button:hover{background:rgba(255,255,255,.12)}
+.dodatne button[aria-pressed=true]{background:var(--barva);color:var(--crnilo)}
+.dodatne button:focus-visible{outline-color:#fff}
 .dejanja{display:flex;flex-wrap:wrap;gap:14px 20px;align-items:center;margin-top:24px}
 .dejanja .opomba{flex-basis:100%;font-weight:600}
 .pravilo{color:var(--crnilo-2);margin-top:18px;font-size:16px}
@@ -141,6 +150,7 @@ td a{color:inherit}
   .vrsta{padding-top:10px}
   .steza{grid-column:1/-1;grid-row:2;height:54px}
   .steza input{height:54px}
+  .dodatne{grid-column:1/-1;grid-row:3}
   .ime{grid-template-columns:auto 1fr;justify-content:start}
   .ime label{order:2}
   .dejanja .gumb:not(.tih){width:100%}
@@ -2992,9 +3002,10 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;",
 const premesaj = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]] } return a };
 const tock = n => { const m = n % 100; return n + " " + (m === 1 ? "točka" : m === 2 ? "točki" : m === 3 || m === 4 ? "točke" : "točk") };
 const zaRazliko = d => d === 0 ? 5 : d <= 2 ? 3 : d <= 5 ? 2 : d <= 10 ? 1 : 0;
+const TOCKE_IZV = 2, TOCKE_NASLOV = 1;
 const PRAVILO = "Točna letnica prinese 5 točk, zgrešena za največ 2 leti 3 točke, za največ 5 let 2 točki in za največ 10 let 1 točko.";
 
-let N = shramba.beri("nastavitve", { zanri: ["slo", "narodna", "svet"], ekipe: ["1. ekipa", "2. ekipa"], krogov: 10 });
+let N = shramba.beri("nastavitve", { zanri: ["slo", "narodna", "svet"], ekipe: ["1. ekipa", "2. ekipa"], krogov: 10, dodatno: false });
 let igrane = new Set(shramba.beri("igrane", []).filter(id => PO_ID[id]));
 let S = shramba.beri("igra", null);
 if (S && S.kup.some(id => !PO_ID[id])) S = null;
@@ -3035,6 +3046,7 @@ function nastavitve() {
         <label class="zanr"><input type="checkbox" data-z="${k}" ${N.zanri.includes(k) ? "checked" : ""}><b>${ime}</b><span class="st">${SKLADBE.filter(s => s.z === k).length} skladb</span><span class="trak" aria-hidden="true">${trak(k)}</span></label>`).join("")}
       </div>
       <div class="lestv" aria-hidden="true"><span>${OD}</span><span>${DO}</span></div>
+      <label class="stikalo"><input type="checkbox" id="dodatno" ${N.dodatno ? "checked" : ""}><b>Ugibamo tudi izvajalca in naslov</b><span>Pravilen izvajalec prinese ${TOCKE_IZV} dodatni točki, pravilen naslov ${TOCKE_NASLOV} dodatno točko.</span></label>
     </section>
     <section>
       <div class="skupina"><h2>Ekipe</h2>
@@ -3053,6 +3065,7 @@ function nastavitve() {
   app.querySelectorAll("[data-e]").forEach(x => x.oninput = () => { N.ekipe[x.dataset.e] = x.value; shrani() });
   app.querySelectorAll("[data-odstrani]").forEach(x => x.onclick = () => { N.ekipe.splice(+x.dataset.odstrani, 1); risi() });
   app.querySelectorAll("[name=k]").forEach(x => x.onchange = () => { N.krogov = +x.value; shrani() });
+  app.querySelector("#dodatno").onchange = e => { N.dodatno = e.target.checked; shrani() };
   const dodaj = app.querySelector("#dodaj");
   if (dodaj) dodaj.onclick = () => { N.ekipe.push((N.ekipe.length + 1) + ". ekipa"); risi(); const v = app.querySelectorAll("[data-e]"); v[v.length - 1].select() };
   const pon = app.querySelector("#ponastavi"); if (pon) pon.onclick = () => { igrane.clear(); risi() };
@@ -3062,7 +3075,7 @@ function nastavitve() {
 function zacni() {
   if (!N.zanri.length) { app.querySelector("#napaka").textContent = "Izberi vsaj eno vrsto glasbe."; return }
   const kup = sestaviKup(N.krogov);
-  S = { ekipe: N.ekipe.map((e, i) => ({ ime: e.trim() || (i + 1) + ". ekipa", barva: BARVE[i], tocke: 0 })), kup, i: 0, ugib: N.ekipe.map(() => null), razkrito: false, konec: false };
+  S = { ekipe: N.ekipe.map((e, i) => ({ ime: e.trim() || (i + 1) + ". ekipa", barva: BARVE[i], tocke: 0 })), kup, i: 0, dodatno: !!N.dodatno, dod: {}, ugib: N.ekipe.map(() => null), razkrito: false, konec: false };
   igrane.add(kup[0]); risi(); scrollTo(0, 0);
 }
 
@@ -3080,26 +3093,27 @@ function krog() {
     <div class="opis">
       <p class="z">${ZANRI[s.z]}</p>
       <h1 class="ozko">${r ? esc(s.naslov) : "Poslušajte in ugibajte"}</h1>
-      <p class="izv">${r ? esc(s.izv) : "Naslov in izvajalec se pokažeta skupaj z letnico."}</p>
+      <p class="izv">${r ? esc(s.izv) : S.dodatno ? "Pred razkritjem naj vsaka ekipa pove ali zapiše še izvajalca in naslov." : "Naslov in izvajalec se pokažeta skupaj z letnico."}</p>
       <div class="leto ozko ${r ? "" : "prazno"}" id="leto" aria-live="polite">${r ? s.leto : "????"}</div>
     </div>
     <div class="koda">${qr(s.url)}<p>${r ? "Skeniraj s telefonom" : "Skeniraj in telefon obrni z zaslonom navzdol"}</p><a href="${esc(s.url)}" target="_blank" rel="noopener">${yt ? "Odpri na YouTubu" : "Odpri v Spotifyju"}</a></div>
   </div>
   <section class="radio" aria-label="Ugibanje letnice">
     <div class="skala"><div class="os" aria-hidden="true">${os}${r ? `<span class="zarek" style="left:${ods(s.leto)}%"></span>` : ""}</div></div>
-    ${vrstni.map(i => { const e = S.ekipe[i], u = S.ugib[i], t = u == null ? 0 : zaRazliko(Math.abs(u - s.leto)); return `
+    ${vrstni.map(i => { const e = S.ekipe[i], u = S.ugib[i], d = S.dod?.[i] || {}, t = (u == null ? 0 : zaRazliko(Math.abs(u - s.leto))) + (d.izv ? TOCKE_IZV : 0) + (d.naslov ? TOCKE_NASLOV : 0); return `
     <div class="vrsta" style="--barva:${e.barva}">
       <div class="ime"><label for="l${i}">${esc(e.ime)}</label><input id="l${i}" type="number" inputmode="numeric" min="${OD}" max="${DO}" placeholder="leto" value="${u ?? ""}" data-l="${i}" ${r ? "disabled" : ""}></div>
       <div class="steza ${u == null ? "brez" : ""}"><input type="range" min="${OD}" max="${DO}" value="${u ?? 1988}" data-d="${i}" aria-label="Letnica za ${esc(e.ime)}" ${r ? "disabled" : ""}>
       ${r ? `<span style="position:absolute;left:11px;right:11px;top:0;bottom:0;pointer-events:none"><span class="zarek" style="left:${ods(s.leto)}%"></span>${u != null ? `<span class="razlika" style="left:${ods(Math.min(u, s.leto))}%;width:${Math.abs(ods(u) - ods(s.leto))}%"></span>` : ""}</span>` : ""}</div>
       <div class="tocke">${r ? `<b class="ozko">+${t}</b>` : ""}${tock(e.tocke)}</div>
+      ${r && S.dodatno ? `<div class="dodatne" role="group" aria-label="Dodatne točke za ${esc(e.ime)}"><button data-b="izv" data-i="${i}" aria-pressed="${!!d.izv}">Izvajalec +${TOCKE_IZV}</button><button data-b="naslov" data-i="${i}" aria-pressed="${!!d.naslov}">Naslov +${TOCKE_NASLOV}</button></div>` : ""}
     </div>` }).join("")}
   </section>
-  <div class="dejanja"><p class="opomba" id="opomba" role="alert" hidden></p>
+  <div class="dejanja">${r && S.dodatno ? `<p class="opomba">Pri vsaki ekipi označi, ali je uganila izvajalca in naslov.</p>` : ""}<p class="opomba" id="opomba" role="alert" hidden></p>
     ${r ? `<button class="gumb" id="naprej">${S.i + 1 < S.kup.length ? "Naslednja skladba" : "Pokaži končni rezultat"}</button>`
         : `<button class="gumb" id="pokazi">Vsi smo ugibali, pokaži letnico</button><button class="gumb tih" id="zamenjaj">Zamenjaj skladbo</button>`}
   </div>
-  <p class="pravilo">${PRAVILO}</p>`;
+  <p class="pravilo">${PRAVILO}${S.dodatno ? ` Izvajalec prinese še ${TOCKE_IZV} točki, naslov ${TOCKE_NASLOV} točko.` : ""}</p>`;
 
   const nastavi = (i, v, izvor) => {
     S.ugib[i] = v; shrani(); vztrajaj = false;
@@ -3116,8 +3130,14 @@ function krog() {
   });
   app.querySelector("#koncaj").onclick = e => { const g = e.currentTarget; if (!g.dataset.res) { g.dataset.res = 1; g.textContent = "Res končaj igro?"; g.onblur = () => { delete g.dataset.res; g.textContent = "Končaj igro" } } else { g.onblur = null; if (S.i || S.razkrito) { S.kup = S.kup.slice(0, S.i + (S.razkrito ? 1 : 0)); S.konec = true } else S = null; risi(); scrollTo(0, 0) } };
   if (r) {
+    app.querySelectorAll("[data-b]").forEach(x => x.onclick = () => {
+      const i = +x.dataset.i, k = x.dataset.b, d = (S.dod ??= {})[i] ??= {};
+      d[k] = !d[k];
+      S.ekipe[i].tocke += (d[k] ? 1 : -1) * (k === "izv" ? TOCKE_IZV : TOCKE_NASLOV);
+      risi(); app.querySelector(`[data-b="${k}"][data-i="${i}"]`).focus({ preventScroll: true });
+    });
     app.querySelector("#naprej").onclick = () => {
-      if (S.i + 1 < S.kup.length) { S.i++; S.ugib = S.ekipe.map(() => null); S.razkrito = false; igrane.add(S.kup[S.i]) } else S.konec = true;
+      if (S.i + 1 < S.kup.length) { S.i++; S.ugib = S.ekipe.map(() => null); S.razkrito = false; S.dod = {}; igrane.add(S.kup[S.i]) } else S.konec = true;
       risi(); scrollTo(0, 0);
     };
   } else {
@@ -3149,7 +3169,7 @@ function pokazi() {
   app.querySelector("#leto").scrollIntoView({ block: "nearest" });
   if (mirno) return;
   // Kazalec potuje po skali od leta 1950 do prave letnice.
-  const zarki = app.querySelectorAll(".zarek"), leto = app.querySelector("#leto"), dodatki = app.querySelectorAll(".razlika,.tocke,.opis h1,.izv");
+  const zarki = app.querySelectorAll(".zarek"), leto = app.querySelector("#leto"), dodatki = app.querySelectorAll(".razlika,.tocke,.opis h1,.izv,.dodatne");
   dodatki.forEach(x => x.style.visibility = "hidden");
   const t0 = performance.now(), traja = 1300;
   (function korak(t) {
